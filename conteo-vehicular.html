@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Conteo Vehicular</title>
+<style>
+  :root{
+    --bg:#0d1117;
+    --panel:#161b22;
+    --border:#30363d;
+    --text:#e6edf3;
+    --muted:#8b949e;
+    --accent:#2f81f7;
+    --danger:#f85149;
+    --ok:#3fb950;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+  }
+  #setup{
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    padding:24px;
+  }
+  #setup h1{font-size:1.3rem;margin-bottom:4px;}
+  #setup p{color:var(--muted);font-size:.9rem;margin-top:0;margin-bottom:24px;text-align:center;}
+  #setup input, #setup select{
+    width:100%;
+    max-width:360px;
+    padding:14px;
+    font-size:1rem;
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:var(--panel);
+    color:var(--text);
+    margin-bottom:12px;
+  }
+  #setup button{
+    width:100%;
+    max-width:360px;
+    padding:14px;
+    font-size:1rem;
+    font-weight:600;
+    border-radius:10px;
+    border:none;
+    background:var(--accent);
+    color:white;
+  }
+
+  #app{display:none;padding:12px;padding-bottom:100px;}
+
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:8px 4px 16px 4px;
+    border-bottom:1px solid var(--border);
+    margin-bottom:16px;
+  }
+  header .info{line-height:1.3;}
+  header .direccion{font-size:.85rem;color:var(--muted);}
+  header .intervalo{font-size:1.1rem;font-weight:700;}
+  header .timer{
+    font-size:1.6rem;
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+    color:var(--accent);
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+  }
+  .btn-cat{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:16px 8px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    color:var(--text);
+    min-height:96px;
+  }
+  .btn-cat:active{
+    background:var(--accent);
+    transform:scale(0.97);
+  }
+  .btn-cat .label{font-size:.85rem;color:var(--muted);}
+  .btn-cat.active .label{color:rgba(255,255,255,.8);}
+  .btn-cat .count{font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums;}
+
+  .actions{
+    position:fixed;
+    bottom:0;left:0;right:0;
+    display:flex;
+    gap:8px;
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom)) 12px;
+    background:linear-gradient(to top, var(--bg) 70%, transparent);
+  }
+  .actions button{
+    flex:1;
+    padding:14px;
+    border-radius:12px;
+    border:1px solid var(--border);
+    font-size:.9rem;
+    font-weight:600;
+  }
+  #btnNuevoIntervalo{background:var(--panel);color:var(--text);}
+  #btnExportar{background:var(--ok);color:#04220d;border:none;}
+  #btnDeshacer{background:var(--panel);color:var(--danger);}
+
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:.75rem;
+    margin-top:16px;
+  }
+  th,td{
+    border:1px solid var(--border);
+    padding:4px 6px;
+    text-align:center;
+  }
+  th{color:var(--muted);font-weight:600;}
+  #historial-wrap{max-height:180px;overflow:auto;border-radius:8px;}
+</style>
+</head>
+<body>
+
+<div id="setup">
+  <h1>Conteo vehicular</h1>
+  <p>Ingresa la dirección o punto de conteo.<br>Se registrará una fila nueva cada 5 minutos.</p>
+  <select id="inputDireccion">
+    <option value="" disabled selected>Selecciona dirección</option>
+    <option value="Norte-Sur">Norte-Sur</option>
+    <option value="Sur-Norte">Sur-Norte</option>
+  </select>
+  <button id="btnIniciar">Iniciar conteo</button>
+</div>
+
+<div id="app">
+  <header>
+    <div class="info">
+      <div class="direccion" id="lblDireccion"></div>
+      <div class="intervalo" id="lblIntervalo">Intervalo 1</div>
+    </div>
+    <div class="timer" id="lblTimer">05:00</div>
+  </header>
+
+  <div class="grid" id="grid"></div>
+
+  <div id="historial-wrap">
+    <table id="tablaHistorial">
+      <thead>
+        <tr>
+          <th>#</th><th>Buses</th><th>Camion.</th><th>Autos</th><th>Taxis</th><th>Camtas.</th><th>Motos</th><th>Bicis</th><th>Buseta</th>
+        </tr>
+      </thead>
+      <tbody id="cuerpoHistorial"></tbody>
+    </table>
+  </div>
+
+  <div class="actions">
+    <button id="btnDeshacer">Deshacer último</button>
+    <button id="btnNuevoIntervalo">Cerrar intervalo</button>
+    <button id="btnExportar">Exportar CSV</button>
+  </div>
+</div>
+
+<script>
+const CATEGORIAS = [
+  {key:"buses", label:"Buses"},
+  {key:"camiones", label:"Camiones"},
+  {key:"autos", label:"Autos"},
+  {key:"taxis", label:"Taxis"},
+  {key:"camionetas", label:"Camionetas"},
+  {key:"motos", label:"Motos"},
+  {key:"bicicletas", label:"Bicicletas"},
+  {key:"buseta", label:"Buseta"}
+];
+
+const INTERVALO_MS = 5 * 60 * 1000;
+
+let direccion = "";
+let numeroIntervalo = 1;
+let contadorActual = {};
+let historial = [];       // filas ya cerradas
+let ultimaAccion = null;  // para deshacer: {key}
+let inicioIntervalo = null;
+let timerHandle = null;
+
+function resetContador(){
+  contadorActual = {};
+  CATEGORIAS.forEach(c => contadorActual[c.key] = 0);
+}
+
+function iniciarApp(){
+  const val = document.getElementById("inputDireccion").value;
+  if(!val){
+    alert("Selecciona una dirección.");
+    return;
+  }
+  direccion = val;
+  document.getElementById("lblDireccion").textContent = direccion;
+  document.getElementById("setup").style.display = "none";
+  document.getElementById("app").style.display = "block";
+  resetContador();
+  renderGrid();
+  iniciarIntervalo();
+}
+
+function renderGrid(){
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  CATEGORIAS.forEach(c => {
+    const btn = document.createElement("button");
+    btn.className = "btn-cat";
+    btn.id = "btn_" + c.key;
+    btn.innerHTML = `<div class="count" id="count_${c.key}">0</div><div class="label">${c.label}</div>`;
+    btn.addEventListener("click", () => incrementar(c.key, btn));
+    grid.appendChild(btn);
+  });
+}
+
+function incrementar(key, btnEl){
+  contadorActual[key]++;
+  document.getElementById("count_" + key).textContent = contadorActual[key];
+  ultimaAccion = key;
+  btnEl.classList.add("active");
+  setTimeout(()=>btnEl.classList.remove("active"), 120);
+  if(navigator.vibrate) navigator.vibrate(15);
+}
+
+function deshacerUltimo(){
+  if(!ultimaAccion) return;
+  if(contadorActual[ultimaAccion] > 0){
+    contadorActual[ultimaAccion]--;
+    document.getElementById("count_" + ultimaAccion).textContent = contadorActual[ultimaAccion];
+  }
+  ultimaAccion = null;
+}
+
+function iniciarIntervalo(){
+  inicioIntervalo = Date.now();
+  actualizarTimer();
+  if(timerHandle) clearInterval(timerHandle);
+  timerHandle = setInterval(actualizarTimer, 1000);
+  document.getElementById("lblIntervalo").textContent = "Intervalo " + numeroIntervalo;
+}
+
+function actualizarTimer(){
+  const transcurrido = Date.now() - inicioIntervalo;
+  const restante = Math.max(0, INTERVALO_MS - transcurrido);
+  const min = Math.floor(restante / 60000);
+  const seg = Math.floor((restante % 60000) / 1000);
+  document.getElementById("lblTimer").textContent =
+    String(min).padStart(2,"0") + ":" + String(seg).padStart(2,"0");
+  if(restante <= 0){
+    cerrarIntervalo();
+  }
+}
+
+function cerrarIntervalo(){
+  const fila = {
+    intervalo: numeroIntervalo,
+    direccion: direccion,
+    ...contadorActual
+  };
+  historial.push(fila);
+  agregarFilaHistorial(fila);
+
+  numeroIntervalo++;
+  resetContador();
+  CATEGORIAS.forEach(c => document.getElementById("count_" + c.key).textContent = "0");
+  ultimaAccion = null;
+  iniciarIntervalo();
+}
+
+function agregarFilaHistorial(fila){
+  const tbody = document.getElementById("cuerpoHistorial");
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td>${fila.intervalo}</td>` +
+    CATEGORIAS.map(c => `<td>${fila[c.key]}</td>`).join("");
+  tbody.appendChild(tr);
+  document.getElementById("historial-wrap").scrollTop = 999999;
+}
+
+function exportarCSV(){
+  // incluye el intervalo actual (aunque no haya cerrado) como fila en curso
+  const filas = [...historial];
+  const encabezado = ["Intervalo","Direccion","Buses","Camiones","Autos","Taxis","Camionetas","Motos","Bicicletas","Buseta"];
+  const lineas = [encabezado.join(",")];
+  filas.forEach(f => {
+    lineas.push([
+      f.intervalo, f.direccion, f.buses, f.camiones, f.autos,
+      f.taxis, f.camionetas, f.motos, f.bicicletas, f.buseta
+    ].join(","));
+  });
+
+  if(filas.length === 0){
+    alert("Aún no hay intervalos cerrados para exportar.");
+    return;
+  }
+
+  const csvContent = "\uFEFF" + lineas.join("\n");
+  const blob = new Blob([csvContent], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const fecha = new Date().toISOString().slice(0,16).replace(/[:T]/g,"-");
+  a.href = url;
+  a.download = `conteo_${fecha}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+document.getElementById("btnIniciar").addEventListener("click", iniciarApp);
+document.getElementById("btnNuevoIntervalo").addEventListener("click", () => {
+  if(confirm("¿Cerrar este intervalo ahora y empezar uno nuevo?")) cerrarIntervalo();
+});
+document.getElementById("btnDeshacer").addEventListener("click", deshacerUltimo);
+document.getElementById("btnExportar").addEventListener("click", exportarCSV);
+
+// evita que el navegador duerma la pestaña por inactividad táctil (mejor esfuerzo, no garantizado)
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState === "visible" && inicioIntervalo){
+    actualizarTimer();
+  }
+});
+</script>
+</body>
+</html>
